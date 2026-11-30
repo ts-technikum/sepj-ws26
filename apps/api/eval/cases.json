@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Fälle aus docs/prompt-v1.md, Abschnitt Evaluation. set=basis: erste 16 Fälle, set=schwer: ab 08.11.2026",
+  "note": "Fälle aus docs/prompt-v1.md, Abschnitt Evaluation. set=basis: erste 16 Fälle, set=schwer: ab 08.11.2026, set=baum: Bäume und Umwandlungen ab 30.11.2026",
   "cases": [
     {
       "id": "bubble-user",
@@ -479,6 +479,98 @@
         ]
       },
       "set": "schwer"
+    },
+    {
+      "id": "tree-heap-user",
+      "prompt": "Baue aus dem Array einen Max-Heap auf",
+      "data": "3, 9, 2, 1, 4, 5",
+      "expect": {
+        "status": [
+          "ok"
+        ],
+        "kind": "array",
+        "values": [
+          3,
+          9,
+          2,
+          1,
+          4,
+          5
+        ],
+        "inputSource": "user",
+        "result": {
+          "type": "maxHeap"
+        }
+      },
+      "set": "baum"
+    },
+    {
+      "id": "tree-inorder-user",
+      "prompt": "Inorder-Traversierung: Wandle den Baum in ein Array um",
+      "data": "Kanten des Baums (edges): 8-3, 8-10, 3-1, 3-6, 10-14\nWurzel (root): 8",
+      "expect": {
+        "status": [
+          "ok"
+        ],
+        "kind": "graph",
+        "nodeIds": [
+          "8",
+          "3",
+          "10",
+          "1",
+          "6",
+          "14"
+        ],
+        "start": "8",
+        "inputSource": "user",
+        "result": {
+          "type": "arrayEquals",
+          "values": [
+            1,
+            3,
+            6,
+            8,
+            10,
+            14
+          ]
+        }
+      },
+      "set": "baum"
+    },
+    {
+      "id": "tree-bst-from-array",
+      "prompt": "Wandle das Array in einen binären Suchbaum um",
+      "data": "50, 30, 70, 20, 40",
+      "expect": {
+        "status": [
+          "ok"
+        ],
+        "kind": "array",
+        "values": [
+          50,
+          30,
+          70,
+          20,
+          40
+        ],
+        "inputSource": "user",
+        "result": {
+          "type": "treeNodes",
+          "count": 5
+        }
+      },
+      "set": "baum"
+    },
+    {
+      "id": "tree-levelorder-example",
+      "prompt": "Zeig, wie ein Binärbaum per Level-Order (Breitensuche) in ein Array geschrieben wird",
+      "expect": {
+        "status": [
+          "ok"
+        ],
+        "inputSource": "example"
+      },
+      "set": "baum"
     }
   ]
 }

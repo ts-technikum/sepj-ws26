@@ -22,6 +22,8 @@
     "nodeStateName": { "enum": ["default", "active", "frontier", "visited"] },
     "edgeStateName": { "enum": ["default", "active", "tree", "rejected"] },
     "highlightStyle": { "enum": ["compare", "active", "swap", "sorted", "range", "excluded"] },
+    "edgeSide": { "enum": ["left", "right"], "description": "Linkes oder rechtes Kind in einem Binärbaum" },
+    "graphLayout": { "enum": ["graph", "tree"], "description": "graph: freie Anordnung; tree: Wurzel oben, Kinder darunter" },
 
     "target": {
       "description": "Was hervorgehoben wird: einzelne Elemente oder ein zusammenhängender Bereich",
@@ -50,6 +52,7 @@
     "node": {
       "type": "object",
       "required": ["id"],
+      "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "label": { "type": "string" },
@@ -59,11 +62,13 @@
     "edge": {
       "type": "object",
       "required": ["id", "from", "to"],
+      "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "from": { "$ref": "#/$defs/id" },
         "to": { "$ref": "#/$defs/id" },
         "weight": { "type": "number" },
+        "side": { "$ref": "#/$defs/edgeSide" },
         "state": { "$ref": "#/$defs/edgeStateName" }
       }
     },
@@ -78,6 +83,11 @@
         { "$ref": "#/$defs/evSetScalar" },
         { "$ref": "#/$defs/evNodeState" },
         { "$ref": "#/$defs/evEdgeState" },
+        { "$ref": "#/$defs/evAddNode" },
+        { "$ref": "#/$defs/evAddEdge" },
+        { "$ref": "#/$defs/evRemoveEdge" },
+        { "$ref": "#/$defs/evRemoveNode" },
+        { "$ref": "#/$defs/evSetLabel" },
         { "$ref": "#/$defs/evHighlight" },
         { "$ref": "#/$defs/evPointer" },
         { "$ref": "#/$defs/evStep" }
@@ -102,6 +112,7 @@
         "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
         "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
         "directed": { "type": "boolean" },
+        "layout": { "$ref": "#/$defs/graphLayout" },
         "group": { "$ref": "#/$defs/group" }
       }
     },
@@ -159,6 +170,61 @@
         "op": { "const": "edgeState" }, "id": { "$ref": "#/$defs/id" },
         "edgeId": { "$ref": "#/$defs/id" },
         "state": { "$ref": "#/$defs/edgeStateName" }, "prev": { "$ref": "#/$defs/edgeStateName" },
+        "group": { "$ref": "#/$defs/group" }
+      }
+    },
+    "evAddNode": {
+      "title": "addNode", "type": "object",
+      "required": ["op", "id", "node", "group"], "additionalProperties": false,
+      "properties": {
+        "op": { "const": "addNode" }, "id": { "$ref": "#/$defs/id" },
+        "node": { "$ref": "#/$defs/node" },
+        "group": { "$ref": "#/$defs/group" }
+      }
+    },
+    "evAddEdge": {
+      "title": "addEdge", "type": "object",
+      "required": ["op", "id", "edge", "group"], "additionalProperties": false,
+      "properties": {
+        "op": { "const": "addEdge" }, "id": { "$ref": "#/$defs/id" },
+        "edge": { "$ref": "#/$defs/edge" },
+        "group": { "$ref": "#/$defs/group" }
+      }
+    },
+    "evRemoveEdge": {
+      "title": "removeEdge", "type": "object",
+      "required": ["op", "id", "edgeId", "prev", "group"], "additionalProperties": false,
+      "properties": {
+        "op": { "const": "removeEdge" }, "id": { "$ref": "#/$defs/id" },
+        "edgeId": { "$ref": "#/$defs/id" },
+        "prev": { "$ref": "#/$defs/edge" },
+        "group": { "$ref": "#/$defs/group" }
+      }
+    },
+    "evRemoveNode": {
+      "title": "removeNode", "type": "object",
+      "required": ["op", "id", "nodeId", "prev", "group"], "additionalProperties": false,
+      "properties": {
+        "op": { "const": "removeNode" }, "id": { "$ref": "#/$defs/id" },
+        "nodeId": { "$ref": "#/$defs/id" },
+        "prev": {
+          "type": "object", "required": ["node", "edges"], "additionalProperties": false,
+          "description": "Entfernter Knoten mit allen Kanten daran, für die Rückwärtsnavigation",
+          "properties": {
+            "node": { "$ref": "#/$defs/node" },
+            "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+          }
+        },
+        "group": { "$ref": "#/$defs/group" }
+      }
+    },
+    "evSetLabel": {
+      "title": "setLabel", "type": "object",
+      "required": ["op", "id", "nodeId", "label", "prev", "group"], "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setLabel" }, "id": { "$ref": "#/$defs/id" },
+        "nodeId": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" }, "prev": { "type": ["string", "null"] },
         "group": { "$ref": "#/$defs/group" }
       }
     },

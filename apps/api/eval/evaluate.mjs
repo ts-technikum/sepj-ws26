@@ -44,8 +44,30 @@ export function replay(events) {
         scalars.set(e.id, e.value);
         break;
       case 'graph':
-        graphs.set(e.id, { nodes: e.nodes, edges: e.edges });
+        graphs.set(e.id, { nodes: e.nodes.map((n) => ({ ...n })), edges: e.edges.map((x) => ({ ...x })) });
         break;
+      case 'addNode':
+        graphs.get(e.id).nodes.push({ ...e.node });
+        break;
+      case 'addEdge':
+        graphs.get(e.id).edges.push({ ...e.edge });
+        break;
+      case 'removeEdge': {
+        const g = graphs.get(e.id);
+        g.edges = g.edges.filter((x) => x.id !== e.edgeId);
+        break;
+      }
+      case 'removeNode': {
+        const g = graphs.get(e.id);
+        g.nodes = g.nodes.filter((n) => n.id !== e.nodeId);
+        g.edges = g.edges.filter((x) => x.from !== e.nodeId && x.to !== e.nodeId);
+        break;
+      }
+      case 'setLabel': {
+        const n = graphs.get(e.id).nodes.find((x) => x.id === e.nodeId);
+        if (n) n.label = e.label;
+        break;
+      }
       case 'nodeState':
         if (e.state === 'visited') visited.add(`${e.id}/${e.nodeId}`);
         break;
@@ -83,6 +105,15 @@ export function checkResult(spec, response) {
   }
   if (spec.type === 'treeNodes') {
     return [...state.graphs.values()].some((g) => g.nodes.length === spec.count);
+  }
+  if (spec.type === 'maxHeap') {
+    // Irgendein Array ist am Ende ein Max-Heap mit genau den Eingabewerten.
+    return [...state.arrays.values()].some((a) => sameMultiset(a, response.input.values)
+      && a.every((v, i) => i === 0 || a[Math.floor((i - 1) / 2)] >= v));
+  }
+  if (spec.type === 'arrayEquals') {
+    // Irgendein Array enthält am Ende genau diese Folge (z. B. Ergebnis einer Traversierung).
+    return [...state.arrays.values()].some((a) => a.map(String).join(',') === spec.values.map(String).join(','));
   }
   if (spec.type === 'allVisited') {
     const need = reachable(response.input);

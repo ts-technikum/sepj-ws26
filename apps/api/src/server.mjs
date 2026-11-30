@@ -24,5 +24,5 @@ const rateLimit = limitOn
 createApp({ llm, serveStatic, rateLimit, trustProxy: env.TRUST_PROXY === '1' }).listen(port, host, () => {
   console.log(`SEPJ API: http://${host}:${port}/api/health (LLM: ${llm.provider}, ${llm.model})`);
   console.log(`Frontend: ${staticDir ? `http://${host}:${port}/ aus ${staticDir}` : 'nicht ausgeliefert (kein Build gefunden)'}`);
-  console.log(`Anfragelimit /api/generate: ${rateLimit ? `${env.GENERATE_LIMIT_PER_MINUTE ?? 10} pro Minute und IP, ${env.GENERATE_LIMIT_PER_DAY ?? 300} pro Tag` : 'aus'}`);
+  console.log(`Anfragelimit /api/generate und /api/fields (gemeinsam): ${rateLimit ? `${env.GENERATE_LIMIT_PER_MINUTE ?? 10} pro Minute und IP, ${env.GENERATE_LIMIT_PER_DAY ?? 300} pro Tag` : 'aus'}`);
 });

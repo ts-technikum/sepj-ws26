@@ -75,6 +75,7 @@ export function validateInput(raw) {
         if (!nodeIds.has(e[end])) errors.push(`input.edges[${i}].${end}: Knoten "${e[end]}" existiert nicht. Vorhanden: ${[...nodeIds].join(', ')}`);
       }
       if (e.weight !== undefined && !Number.isFinite(e.weight)) errors.push(`input.edges[${i}].weight: muss eine Zahl sein`);
+      if (e.side !== undefined && !['left', 'right'].includes(e.side)) errors.push(`input.edges[${i}].side: "${e.side}" nicht erlaubt. Erlaubt: left, right`);
     });
     if (!nodeIds.has(start)) errors.push(`input.start: Knoten "${start}" existiert nicht. Vorhanden: ${[...nodeIds].join(', ')}`);
     if (errors.length) return { input: null, errors };
@@ -82,7 +83,11 @@ export function validateInput(raw) {
       input: {
         kind: 'graph',
         nodes: nodes.map((n) => (n.label === undefined ? { id: n.id } : { id: n.id, label: String(n.label) })),
-        edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, ...(e.weight === undefined ? {} : { weight: e.weight }) })),
+        edges: edges.map((e) => ({
+          id: e.id, from: e.from, to: e.to,
+          ...(e.weight === undefined ? {} : { weight: e.weight }),
+          ...(e.side === undefined ? {} : { side: e.side }),
+        })),
         directed,
         start,
       },

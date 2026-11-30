@@ -17,6 +17,7 @@ const graphInput = obj({
   nodes: { type: 'array', items: obj({ id: { type: 'string' }, label: { type: 'string' } }, ['id']) },
   edges: { type: 'array', items: obj({
     id: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, weight: { type: 'number' },
+    side: { enum: ['left', 'right'] },
   }, ['id', 'from', 'to']) },
   directed: { type: 'boolean' },
   start: { type: 'string' },

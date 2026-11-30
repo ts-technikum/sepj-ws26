@@ -58,11 +58,26 @@ ersetzt das die Struktur vollständig.
 | Aufruf | Bedeutung |
 | --- | --- |
 | `viz.array(id, values)` | Array anlegen oder ersetzen |
-| `viz.graph(id, {nodes, edges, directed})` | Graph oder Baum anlegen |
+| `viz.graph(id, {nodes, edges, directed, layout})` | Graph anlegen |
+| `viz.tree(id, {nodes, edges})` | Baum anlegen (Kurzform für `graph` mit `directed: true`, `layout: "tree"`) |
 | `viz.scalar(id, value)` | Einzelwert, etwa Zähler, `min`, `pivot` |
 
 `nodes` ist eine Liste von `{id, label?, state?}`, `edges` eine Liste von
-`{id, from, to, weight?, state?}`. `directed` ist standardmäßig `false`.
+`{id, from, to, weight?, side?, state?}`. `directed` ist standardmäßig `false`.
+ids und Beschriftungen werden als Strings gespeichert. Fehlt bei einer Kante
+die `id`, wird sie zu `"von-nach"`.
+
+- `layout` ist `"graph"` (Standard, Knoten auf einem Kreis) oder `"tree"`
+  (Wurzel oben, Kanten von Eltern zu Kind).
+- `side` ist `"left"` oder `"right"` und sagt in Binärbäumen, ob die Kante zum
+  linken oder rechten Kind führt. Ohne `side` steht ein Knoten mittig über
+  seinen Kindern; ein einzelnes rechtes Kind ließe sich dann nicht von einem
+  linken unterscheiden.
+
+Seit 30.11.2026 (Betreuer-Feedback: auch nicht Array-basierte Strukturen und
+Umwandlungen Array↔Baum). Arrays, Bäume, Graphen und Einzelwerte können in
+einem Trace nebeneinander stehen; eine Umwandlung zeigt Quelle und Ziel als
+zwei Strukturen mit verschiedenen ids.
 
 ### Zustandsänderung
 
@@ -73,6 +88,14 @@ ersetzt das die Struktur vollständig.
 | `viz.setScalar(id, value)` | Einzelwert ändern |
 | `viz.nodeState(id, nodeId, state)` | Knotenzustand setzen |
 | `viz.edgeState(id, edgeId, state)` | Kantenzustand setzen |
+| `viz.addNode(id, {id, label?})` | Knoten zu Graph oder Baum hinzufügen |
+| `viz.addEdge(id, {id?, from, to, side?, weight?})` | Kante hinzufügen, beide Knoten müssen existieren |
+| `viz.removeEdge(id, edgeId)` | Kante entfernen |
+| `viz.removeNode(id, nodeId)` | Knoten und alle Kanten daran entfernen |
+| `viz.setLabel(id, nodeId, label)` | angezeigten Wert eines Knotens ändern, z. B. Tausch im Heap |
+
+Die fünf Änderungsaufrufe ersetzen das frühere Neu-Deklarieren des ganzen
+Graphen, bei dem die Knotenzustände verloren gingen.
 
 ### Hervorhebung
 
@@ -174,13 +197,18 @@ zu welchem Schritt das Event gehört.
 | `op` | Felder | Verändert Zustand |
 | --- | --- | --- |
 | `array` | `id`, `values`, `prev` | ja |
-| `graph` | `id`, `nodes`, `edges`, `directed` | ja |
+| `graph` | `id`, `nodes`, `edges`, `directed`, `layout` | ja |
 | `scalar` | `id`, `value`, `prev` | ja |
 | `set` | `id`, `index`, `value`, `prev` | ja |
 | `swap` | `id`, `i`, `j` | ja |
 | `setScalar` | `id`, `value`, `prev` | ja |
 | `nodeState` | `id`, `nodeId`, `state`, `prev` | ja |
 | `edgeState` | `id`, `edgeId`, `state`, `prev` | ja |
+| `addNode` | `id`, `node` | ja |
+| `addEdge` | `id`, `edge` | ja |
+| `removeEdge` | `id`, `edgeId`, `prev` (die entfernte Kante) | ja |
+| `removeNode` | `id`, `nodeId`, `prev` (`{node, edges}`) | ja |
+| `setLabel` | `id`, `nodeId`, `label`, `prev` | ja |
 | `highlight` | `id`, `target`, `style` | nein |
 | `pointer` | `id`, `name`, `index` | nein |
 | `step` | `line`, `explanation` | nein |

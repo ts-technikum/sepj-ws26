@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { validateTrace } from '@sepj/trace-schema';
 import { createMockAdapter } from './llm/adapters/mock.mjs';
 import { generate, GenerateError, FAILURE_MESSAGE } from './generate/generate.mjs';
+import { suggestFields } from './generate/fields.mjs';
 
 const schema = JSON.parse(readFileSync(new URL('../../../packages/trace-schema/trace.schema.json', import.meta.url), 'utf8'));
 const MAX_BYTES = 1_048_576;
@@ -62,7 +63,8 @@ export function createApp({ llm = createMockAdapter(), execute, serveStatic, rat
           ...(errors.length === 0 ? { summary: { eventCount: trace.events.length, stepCount: new Set(trace.events.map(e => e.group)).size, traceVersion: trace.version } } : {})
         });
       }
-      if (req.method === 'POST' && path === '/api/generate') {
+      if (req.method === 'POST' && (path === '/api/generate' || path === '/api/fields')) {
+        // Beide Endpunkte rufen das Modell auf und zählen deshalb gemeinsam zum Anfragelimit.
         if (rateLimit) {
           const limit = rateLimit(clientIp(req, trustProxy));
           if (!limit.ok) {
@@ -76,13 +78,14 @@ export function createApp({ llm = createMockAdapter(), execute, serveStatic, rat
         }
         const body = await readJSON(req);
         try {
+          if (path === '/api/fields') return reply(res, 200, await suggestFields(body, { llm }));
           return reply(res, 200, await generate(body, { llm, ...(execute ? { execute } : {}) }));
         } catch (error) {
           if (!(error instanceof GenerateError)) throw error;
           return reply(res, error.status, { error: error.code, message: FAILURE_MESSAGE, details: error.details, ...(error.meta ? { meta: error.meta } : {}) });
         }
       }
-      if (['/api/health', '/api/traces/validate', '/api/generate'].includes(path)) {
+      if (['/api/health', '/api/traces/validate', '/api/generate', '/api/fields'].includes(path)) {
         res.setHeader('Allow', path === '/api/health' ? 'GET' : 'POST');
         return reply(res, 405, { error: 'METHOD_NOT_ALLOWED' });
       }

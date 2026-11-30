@@ -49,4 +49,29 @@ canvas { display: block; max-width: none; }
 .error { color: #b91c1c !important; }
 .success { color: #166534 !important; font-weight: 600; }
 footer { margin-top: 24px; font-size: 13px; text-align: center; }
+/* KI-Eingabefelder */
+.ai-fields { border: 1px solid #bfdbfe; border-radius: 10px; padding: 14px 16px 16px; margin: 4px 0 0; display: flex; flex-direction: column; gap: 12px; background: #f8fbff; }
+.ai-fields legend { font-size: 14px; font-weight: 650; padding: 0 6px; }
+.ai-fields .notice { margin: 0; }
+.ai-field { display: flex; flex-direction: column; gap: 5px; }
+.ai-field small { font-size: 12.5px; }
+.link-button { align-self: flex-start; background: none; color: #1d4ed8; padding: 0; border: none; text-decoration: underline; font-size: 13px; }
+.link-button:hover:not(:disabled) { background: none; color: #1e40af; }
+/* Bäume, Graphen, Einzelwerte */
+.structures { display: flex; flex-direction: column; }
+.graph-svg { display: block; margin: 0 auto; }
+.graph-label { font: 700 15px system-ui, sans-serif; fill: #0f172a; }
+.graph-weight { font: 12px system-ui, sans-serif; fill: #334155; paint-order: stroke; stroke: #f8fafc; stroke-width: 4px; }
+.graph-empty { padding: 24px; margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; list-style: none; margin: 0; padding: 4px 14px 12px; font-size: 12.5px; color: #475569; justify-content: center; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #475569; display: inline-block; }
+.swatch-line { width: 18px; height: 4px; border-radius: 2px; border: none; }
+.scalars { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; padding: 0; margin: 18px 0 0; }
+.scalars li { display: flex; gap: 8px; align-items: baseline; padding: 7px 12px; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; font-size: 14px; }
+.scalars span { color: #64748b; }
+/* Automatisch abspielen */
+.autoplay { margin-top: 0; }
+.autoplay label { font-size: 14px; color: #475569; }
+.autoplay select { font: inherit; padding: 6px 8px; border-radius: 7px; border: 1px solid #cbd5e1; }
 @media (max-width: 600px) { .panel { padding: 16px; } .shell { padding: 22px 12px; } .api-actions { justify-content: flex-start; } .form-actions button { width: 100%; } }

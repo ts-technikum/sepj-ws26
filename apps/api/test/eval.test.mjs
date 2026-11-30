@@ -14,7 +14,7 @@ test('cases.json: eindeutige ids, jede Erwartung hat status und set', () => {
   assert.equal(new Set(ids).size, ids.length);
   for (const c of cases) {
     assert.ok(Array.isArray(c.expect.status) && c.expect.status.length > 0, c.id);
-    assert.ok(['basis', 'schwer'].includes(c.set), c.id);
+    assert.ok(['basis', 'schwer', 'baum'].includes(c.set), c.id);
   }
 });
 

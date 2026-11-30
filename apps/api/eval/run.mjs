@@ -22,7 +22,7 @@ function parseArgs(argv) {
     if (argv[i] === '--only') opts.only = new Set(argv[++i].split(','));
     else if (argv[i] === '--set') opts.set = argv[++i];
     else if (argv[i] === '--repeat') opts.repeat = Math.max(1, Number(argv[++i]) || 1);
-    else throw new Error(`Unbekannte Option ${argv[i]}. Erlaubt: --only id,id  --set basis|schwer  --repeat n`);
+    else throw new Error(`Unbekannte Option ${argv[i]}. Erlaubt: --only id,id  --set basis|schwer|baum  --repeat n`);
   }
   return opts;
 }

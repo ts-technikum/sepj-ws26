@@ -7,6 +7,9 @@ export const LIMITS = Object.freeze({
   maxNodes: 30,
   maxEdges: 100,
   maxParams: 10,
+  maxFields: 5,           // Eingabefelder, die die KI pro Algorithmus vorschlägt
+  maxFieldLabelChars: 60,
+  maxFieldValueChars: 1000,
   maxStringValueChars: 20,
   maxCodeChars: 20000,
   targetSteps: 300,       // Richtwert im Prompt, kein hartes Limit

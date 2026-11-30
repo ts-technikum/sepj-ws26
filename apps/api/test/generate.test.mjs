@@ -69,17 +69,20 @@ test('Bubble Sort: übernimmt die Daten der Lehrperson und erzeugt gültigen Tra
   assert.deepEqual(a, [1, 3, 5, 8]);
 }));
 
-test('Binärbaum: Werte werden als Array übernommen, Code baut einen Graphen', () => withApi({}, async (base) => {
+test('Binärbaum: Werte werden als Array übernommen, Code baut den Baum schrittweise auf', () => withApi({}, async (base) => {
   const body = await (await generate(base, { prompt: 'Binärbaum aufbauen', data: '8 3 10 1 6' })).json();
   assert.equal(body.status, 'ok');
   assert.deepEqual(body.input, { kind: 'array', values: [8, 3, 10, 1, 6] });
   const { trace } = body;
   assert.deepEqual(validateTrace(trace, schema), []);
-  const last = trace.events.filter((e) => e.op === 'graph').at(-1);
-  assert.equal(last.nodes.length, 5);
-  assert.equal(last.edges.length, 4);
-  // Frühere graph-Events dürfen sich durch spätere Einfügungen nicht ändern.
-  assert.equal(trace.events.find((e) => e.op === 'graph').nodes.length, 0);
+  const decl = trace.events.filter((e) => e.op === 'graph');
+  assert.equal(decl.length, 1, 'nur eine Deklaration, danach addNode/addEdge');
+  assert.equal(decl[0].layout, 'tree');
+  assert.equal(trace.events.filter((e) => e.op === 'addNode').length, 5);
+  const edges = trace.events.filter((e) => e.op === 'addEdge').map((e) => e.edge);
+  assert.equal(edges.length, 4);
+  // 3 ist linkes Kind von 8, 10 rechtes Kind von 8, 6 rechtes Kind von 3.
+  assert.deepEqual(edges.map((e) => e.side), ['left', 'right', 'left', 'right']);
 }));
 
 test('Binäre Suche ohne Daten: Beispiel wird als solches gekennzeichnet', () => withApi({}, async (base) => {
@@ -227,8 +230,9 @@ test('System-Prompt nennt das vollständige Vokabular und alle Verbote', () => {
 
 test('Beispielcode im System-Prompt besteht die eigene Prüfung', () => {
   const blocks = SYSTEM_PROMPT.split('code:\n').slice(1).map((b) => b.split('\n\n# ')[0].split('\n\nDie Beispiele')[0]);
-  assert.equal(blocks.length, 2);
+  assert.equal(blocks.length, 3);
   for (const code of blocks) assert.deepEqual(checkCode(code), []);
+  assert.deepEqual(runInTest(blocks[2], { kind: 'array', values: [3, 9, 2, 1, 4, 5] }).errors, []);
   const bfs = { kind: 'graph', directed: false, start: 'A', nodes: [{ id: 'A' }, { id: 'B' }, { id: 'C' }, { id: 'D' }],
     edges: [{ id: 'A-B', from: 'A', to: 'B' }, { id: 'A-C', from: 'A', to: 'C' }, { id: 'B-D', from: 'B', to: 'D' }, { id: 'C-D', from: 'C', to: 'D' }] };
   assert.deepEqual(runInTest(blocks[0], { kind: 'array', values: [5, 1, 4, 2] }).errors, []);
