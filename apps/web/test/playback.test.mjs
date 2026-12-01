@@ -83,3 +83,21 @@ test('Graph-Layout: alle Knoten auf verschiedenen Positionen innerhalb der Fläc
   assert.equal(keys.size, 5);
   for (const p of positions.values()) assert.ok(p.x > 0 && p.y > 0 && p.x < width && p.y < height);
 });
+
+test('Array-Identitäten bleiben bei gleichen Werten, set und Rückwärtsnavigation korrekt', () => {
+  const steps = getSteps(traceFrom(viz => {
+    viz.array('a', [5, 5, 2]);
+    viz.step({ explanation: 'Start' });
+    viz.swap('a', 0, 1);
+    viz.step({ explanation: 'Tausch gleicher Werte' });
+    viz.set('a', 1, 7);
+    viz.step({ explanation: 'Neuer Wert' });
+  }));
+  const initial = stateAt(steps, 0).arrayKeys.a;
+  const swapped = stateAt(steps, 1);
+  assert.deepEqual(swapped.arrays.a, [5, 5, 2]);
+  assert.deepEqual(swapped.arrayKeys.a, [initial[1], initial[0], initial[2]]);
+  assert.deepEqual(stateAt(steps, 2).arrayKeys.a, swapped.arrayKeys.a);
+  assert.deepEqual(stateAt(steps, 2).arrays.a, [5, 7, 2]);
+  assert.deepEqual(stateAt(steps, 0).arrayKeys.a, initial);
+});

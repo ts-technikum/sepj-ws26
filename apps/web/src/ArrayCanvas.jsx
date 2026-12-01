@@ -1,25 +1,37 @@
-import React from "react";
-import { useEffect, useRef } from 'react';
-export default function ArrayCanvas({ values, highlights = [], pointers = [] }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas.getContext('2d');
-    const width = canvas.width, height = canvas.height;
-    ctx.clearRect(0, 0, width, height);
-    if (!values?.length) { ctx.fillStyle = '#64748b'; ctx.font = '16px sans-serif'; ctx.fillText('Keine Array-Daten vorhanden', 24, 70); return; }
-    const gap = 12, margin = 26, cell = Math.min(76, (width - margin * 2 - gap * (values.length - 1)) / values.length);
-    values.forEach((value, i) => {
-      const x = margin + i * (cell + gap), y = 58;
-      const marker = highlights.find(h => h.target?.indices?.includes(i) || (h.target?.range && i >= h.target.range[0] && i <= h.target.range[1]));
-      const colors = { compare: '#fef08a', swap: '#fca5a5', active: '#93c5fd', sorted: '#86efac', range: '#c4b5fd', excluded: '#cbd5e1' };
-      ctx.fillStyle = colors[marker?.style] || '#e2e8f0'; ctx.fillRect(x, y, cell, 72);
-      ctx.strokeStyle = '#475569'; ctx.strokeRect(x, y, cell, 72);
-      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(value), x + cell / 2, y + 43);
-      ctx.fillStyle = '#64748b'; ctx.font = '13px sans-serif'; ctx.fillText(String(i), x + cell / 2, y + 94);
-      const labels = pointers.filter(p => p.index === i).map(p => p.name).join(', ');
-      if (labels) { ctx.fillStyle = '#1d4ed8'; ctx.fillText(labels, x + cell / 2, y - 12); }
-    });
-  }, [values, highlights, pointers]);
-  return <canvas ref={ref} width={860} height={190} role="img" aria-label={`Array: ${values?.join(', ') ?? 'leer'}`} />;
+import React from 'react';
+
+const COLORS = { compare: '#fef08a', swap: '#fca5a5', active: '#93c5fd', sorted: '#86efac', range: '#c4b5fd', excluded: '#cbd5e1' };
+const LEGEND = { compare: 'Vergleich', swap: 'Tausch', active: 'Aktiv', sorted: 'Sortiert', range: 'Bereich', excluded: 'Ausgeschlossen' };
+
+export default function ArrayCanvas({ values = [], itemKeys = [], highlights = [], pointers = [] }) {
+  if (!values.length) return <p className="muted graph-empty">Keine Array-Daten vorhanden.</p>;
+  const cell = 76, gap = 12, margin = 24;
+  const width = Math.max(280, 2 * margin + values.length * (cell + gap) - gap);
+  const x = i => margin + i * (cell + gap);
+  return (
+    <div className="array-visual">
+      <svg className="array-svg" width={width} height={160} viewBox={`0 0 ${width} 160`}
+           role="img" aria-label={`Array: ${values.join(', ')}`}>
+        {values.map((_, i) => <text key={i} className="array-index" x={x(i) + cell / 2} y={142} textAnchor="middle">{i}</text>)}
+        {values.map((value, i) => {
+          const marker = highlights.find(h => h.target?.indices?.includes(i) || (h.target?.range && i >= h.target.range[0] && i <= h.target.range[1]));
+          const label = String(value);
+          return (
+            <g key={itemKeys[i] ?? i} className="array-item" style={{ transform: `translate(${x(i)}px, 44px)` }}>
+              <title>{label}</title>
+              <rect width={cell} height={72} rx={10} fill={COLORS[marker?.style] || '#e2e8f0'} stroke="#94a3b8" />
+              <text className="array-value" x={cell / 2} y={42} textAnchor="middle" style={{ fontSize: label.length > 5 ? 13 : 21 }}>{label.length > 9 ? `${label.slice(0, 8)}…` : label}</text>
+            </g>
+          );
+        })}
+        {values.map((_, i) => {
+          const labels = pointers.filter(p => p.index === i).map(p => p.name).join(', ');
+          return labels && <text key={i} className="array-pointer" x={x(i) + cell / 2} y={30} textAnchor="middle">{labels}</text>;
+        })}
+      </svg>
+      <ul className="legend" aria-label="Array-Legende">
+        {Object.entries(LEGEND).map(([state, label]) => <li key={state}><span className="swatch" style={{ background: COLORS[state] }} />{label}</li>)}
+      </ul>
+    </div>
+  );
 }

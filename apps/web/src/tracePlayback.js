@@ -18,12 +18,14 @@ const toMap = (items = []) => new Map(items.map(item => [String(item.id), { ...i
 // - highlights, pointers: nur die des aktuellen Schritts
 export function stateAt(steps, position) {
   const arrays = {};
+  const arrayKeys = {};
+  let nextArrayKey = 0;
   const graphs = {};
   const scalars = {};
   const kinds = new Map();
   let highlights = {}, pointers = {}, explanation = '', line = null;
   const declare = (id, kind) => {
-    for (const store of [arrays, graphs, scalars]) delete store[id];
+    for (const store of [arrays, arrayKeys, graphs, scalars]) delete store[id];
     kinds.delete(id);
     kinds.set(id, kind);
   };
@@ -34,9 +36,19 @@ export function stateAt(steps, position) {
       const a = arrays[event.id];
       const g = graphs[event.id];
       switch (event.op) {
-        case 'array': declare(event.id, 'array'); arrays[event.id] = [...event.values]; break;
+        case 'array':
+          declare(event.id, 'array');
+          arrays[event.id] = [...event.values];
+          arrayKeys[event.id] = event.values.map(() => nextArrayKey++);
+          break;
         case 'set': if (a && event.index >= 0 && event.index < a.length) a[event.index] = event.value; break;
-        case 'swap': if (a && event.i >= 0 && event.j >= 0 && event.i < a.length && event.j < a.length) [a[event.i], a[event.j]] = [a[event.j], a[event.i]]; break;
+        case 'swap':
+          if (a && event.i >= 0 && event.j >= 0 && event.i < a.length && event.j < a.length) {
+            [a[event.i], a[event.j]] = [a[event.j], a[event.i]];
+            const keys = arrayKeys[event.id];
+            [keys[event.i], keys[event.j]] = [keys[event.j], keys[event.i]];
+          }
+          break;
         case 'scalar': declare(event.id, 'scalar'); scalars[event.id] = event.value; break;
         case 'setScalar': if (!kinds.has(event.id)) kinds.set(event.id, 'scalar'); scalars[event.id] = event.value; break;
         case 'graph':
@@ -69,5 +81,5 @@ export function stateAt(steps, position) {
     layout: g.layout,
   }]));
   const structures = [...kinds].map(([id, kind]) => ({ id, kind }));
-  return { arrays, graphs: graphsOut, scalars, structures, highlights, pointers, explanation, line };
+  return { arrays, arrayKeys, graphs: graphsOut, scalars, structures, highlights, pointers, explanation, line };
 }

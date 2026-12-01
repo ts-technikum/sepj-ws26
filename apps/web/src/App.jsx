@@ -11,6 +11,7 @@ export default function App() {
   const [prompt, setPrompt] = useState('Visualisiere Bubble Sort');
   const [data, setData] = useState('5, 3, 8, 1');
   const [trace, setTrace] = useState(demoTrace);
+  const [traceRevision, setTraceRevision] = useState(0);
   const [position, setPosition] = useState(0);
   const [traceOrigin, setTraceOrigin] = useState('demo');
   const [inputNote, setInputNote] = useState('');
@@ -46,6 +47,7 @@ export default function App() {
 
   function showTrace(next, origin) {
     setTrace(next);
+    setTraceRevision(value => value + 1);
     setTraceOrigin(origin);
     setPosition(0);
     setPlaying(false);
@@ -204,11 +206,11 @@ export default function App() {
                   <label htmlFor={`field-${field.name}`}>{field.label}</label>
                   {field.type === 'graph' ? (
                     <textarea id={`field-${field.name}`} rows={2} value={field.value} maxLength={1000}
-                      placeholder={field.example} onChange={event => updateField(field.name, event.target.value)} />
+                              placeholder={field.example} onChange={event => updateField(field.name, event.target.value)} />
                   ) : (
                     <input id={`field-${field.name}`} type="text" inputMode={field.type === 'number' ? 'decimal' : undefined}
-                      value={field.value} maxLength={1000} placeholder={field.example}
-                      onChange={event => updateField(field.name, event.target.value)} />
+                           value={field.value} maxLength={1000} placeholder={field.example}
+                           onChange={event => updateField(field.name, event.target.value)} />
                   )}
                   {field.help && <small className="muted">{field.help}</small>}
                 </div>
@@ -299,13 +301,13 @@ export default function App() {
           </ul>
         )}
         {current.structures.some(s => s.kind !== 'scalar') ? (
-          <div className="structures">
+          <div className="structures" key={traceRevision}>
             {current.structures.filter(s => s.kind !== 'scalar').map(({ id, kind }) => (
               <div key={id} className="array-section">
                 <h3>{kind === 'array' ? 'Array' : current.graphs[id].layout === 'tree' ? 'Baum' : 'Graph'} „{id}“</h3>
                 <div className="canvas-wrap">
                   {kind === 'array'
-                    ? <ArrayCanvas values={current.arrays[id]} highlights={current.highlights[id]} pointers={current.pointers[id]} />
+                    ? <ArrayCanvas itemKeys={current.arrayKeys[id]} values={current.arrays[id]} highlights={current.highlights[id]} pointers={current.pointers[id]} />
                     : <GraphView graph={current.graphs[id]} />}
                 </div>
               </div>
@@ -343,7 +345,7 @@ export default function App() {
           onChange={event => setPosition(Number(event.target.value))}
           disabled={!steps.length}
         />
-        <div className="explanation">
+        <div className="explanation" aria-live="polite">
           <strong>Erklärung{current.line != null ? ` · Code-Zeile ${current.line}` : ''}</strong>
           <p>{current.explanation || 'Keine Erklärung für diesen Schritt.'}</p>
         </div>
