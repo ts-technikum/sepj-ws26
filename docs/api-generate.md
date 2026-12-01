@@ -20,10 +20,25 @@ Nach der Prüfung führt das Backend den Code in der Sandbox aus (QuickJS in ein
 }
 ```
 
+oder mit den Eingabefeldern aus `POST /api/fields` (siehe unten):
+
+```json
+{
+  "prompt": "Binäre Suche",
+  "fields": [
+    { "name": "values", "label": "Sortierte Werte", "value": "1, 3, 5, 7, 9" },
+    { "name": "target", "label": "Gesuchter Wert", "value": "7" }
+  ]
+}
+```
+
 | Feld | Typ | Pflicht | Regeln |
 | --- | --- | --- | --- |
 | `prompt` | String | ja | Wunsch der Lehrperson, 1 bis 2000 Zeichen |
 | `data` | String | nein | eigene Daten als Freitext, höchstens 5000 Zeichen, z. B. `"5, 3, 8, 1"` oder `"A-B, A-C, B-D, Start A"` |
+| `fields` | Liste | nein | ausgefüllte Eingabefelder, höchstens 5, je `{ name, label, value }` mit `name` in Kleinbuchstaben, `label` 1 bis 60 Zeichen, `value` String bis 1000 Zeichen. Leere Werte werden weggelassen |
+
+Das Modell bekommt die Felder als Zeilen `Bezeichnung (name): Wert` im Block `<daten>` und ordnet sie selbst dem passenden Teil von `input` zu.
 
 Andere Felder werden mit 400 abgelehnt. Das alte Feld `pseudocode` gibt es nicht mehr.
 
@@ -159,6 +174,33 @@ Verbindung prüfen ohne Server: `npm run check:llm` schickt eine Anfrage (Standa
 
 `GET /api/health` meldet zusätzlich `llmProvider` und `llmModel`, und `executionEnabled` ist jetzt `true`. `llmConnected` ist nur bei einem echten Anbieter `true`.
 
+## Eingabefelder: `POST /api/fields`
+
+Seit 30.11.2026 (Betreuer-Feedback: „Eingabefelder von der KI generieren lassen, die sie für den jeweiligen Algorithmus braucht“).
+Implementierung: `apps/api/src/generate/fields.mjs`, Prompt und Schema: `apps/api/src/llm/fieldsPrompt.mjs`, Tests: `apps/api/test/trees.test.mjs`.
+
+Ablauf im Frontend: Wunsch eingeben → „Eingabefelder bestimmen“ → die KI schlägt Felder mit Beispielwerten vor → Lehrperson passt die Werte an → `POST /api/generate` mit `fields`. Direkt generieren ohne Felder bleibt möglich.
+
+Anfrage: `{ "prompt": "Binäre Suche" }` (nur `prompt`, gleiche Regeln wie oben).
+
+Antwort `200`:
+
+```json
+{
+  "status": "ok",
+  "algorithm": "Binäre Suche",
+  "fields": [
+    { "name": "values", "label": "Sortierte Werte", "type": "list", "example": "1, 3, 4, 7, 9, 12, 15", "help": "Zahlen, durch Kommas getrennt." },
+    { "name": "target", "label": "Gesuchter Wert", "type": "number", "example": "9", "help": "" }
+  ],
+  "meta": { "provider": "mock", "model": "mock-v1", "promptVersion": "f1.0", "attempts": 1, "durationMs": 0, "usage": { } }
+}
+```
+
+`type` ist `list` (Folge, durch Kommas getrennt), `number` (eine Zahl), `text` (kurzer Einzelwert wie ein Startknoten) oder `graph` (Kanten `von-nach`, optional `:Gewicht`; das Frontend zeigt dafür ein mehrzeiliges Feld). Bei unklarem Wunsch kommt `{ "status": "clarify", "question": "…" }`. Fehler wie bei `/api/generate`, eine Korrekturrunde bei ungültigen Feldern.
+
+Kosten: ein zusätzlicher, kleiner Modellaufruf pro Visualisierung. `/api/fields` zählt beim Anfragelimit zusammen mit `/api/generate`.
+
 ## Beispiel mit curl
 
 ```bash
@@ -175,3 +217,4 @@ curl -s -X POST http://127.0.0.1:3001/api/generate \
 - `inputSource: "example"` sichtbar machen, z. B. „Beispieldaten, weil keine angegeben wurden“.
 - `trace` direkt an die vorhandene Wiedergabe geben. Bei `trace.truncated` einen Hinweis „Teilergebnis“ zeigen.
 - Graph-Events kommen jetzt wirklich vor (z. B. Binärbaum), dafür braucht der Renderer die Graph-Darstellung.
+- Seit 30.11.2026 erledigt: `GraphView.jsx` zeichnet Graphen und Bäume (SVG, Layout in `graphLayout.js`), `tracePlayback.js` spielt alle Events nach, Einzelwerte stehen als Chips über den Strukturen, Eingabefelder aus `/api/fields` und automatisches Abspielen (Standard 5 s) in `App.jsx`.

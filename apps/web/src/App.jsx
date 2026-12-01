@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ArrayCanvas from './ArrayCanvas.jsx';
+import GraphView from './GraphView.jsx';
 import { demoTrace } from './demoTrace.js';
 import { getSteps, stateAt } from './tracePlayback.js';
-import { generateTrace, getApiHealth, validateTraceOnServer } from './apiClient.js';
+import { generateTrace, getApiHealth, suggestFields, validateTraceOnServer } from './apiClient.js';
+
+const AUTOPLAY_SECONDS = [2, 5, 10];
 
 export default function App() {
   const [prompt, setPrompt] = useState('Visualisiere Bubble Sort');
@@ -21,10 +24,64 @@ export default function App() {
   const [generating, setGenerating] = useState(false);
   const [validating, setValidating] = useState(false);
   const [checking, setChecking] = useState(false);
+  // Von der KI vorgeschlagene Eingabefelder: [{ name, label, type, help, value }] oder null.
+  const [fields, setFields] = useState(null);
+  const [fieldsPrompt, setFieldsPrompt] = useState('');
+  const [loadingFields, setLoadingFields] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [playSeconds, setPlaySeconds] = useState(5);
 
   const steps = useMemo(() => getSteps(trace), [trace]);
   const current = useMemo(() => stateAt(steps, position), [steps, position]);
-  const arrays = Object.entries(current.arrays);
+  const atEnd = position >= steps.length - 1;
+
+  // Automatisch abspielen: ein Schritt pro Intervall, stoppt am Ende.
+  // Jeder manuelle Schritt startet das Intervall neu.
+  useEffect(() => {
+    if (!playing) return undefined;
+    if (atEnd) { setPlaying(false); return undefined; }
+    const timer = setTimeout(() => setPosition(value => value + 1), playSeconds * 1000);
+    return () => clearTimeout(timer);
+  }, [playing, atEnd, position, playSeconds]);
+
+  function showTrace(next, origin) {
+    setTrace(next);
+    setTraceOrigin(origin);
+    setPosition(0);
+    setPlaying(false);
+  }
+
+  function togglePlay() {
+    if (playing) { setPlaying(false); return; }
+    if (atEnd) setPosition(0);
+    setPlaying(steps.length > 1);
+  }
+
+  async function handleSuggestFields() {
+    if (loadingFields || generating || !prompt.trim()) return;
+    setLoadingFields(true);
+    setGenerationError('');
+    setGenerationDetails([]);
+    setQuestion('');
+    try {
+      const result = await suggestFields({ prompt: prompt.trim() });
+      if (result.status === 'clarify') {
+        setQuestion(result.question || 'Bitte beschreibe deinen Wunsch genauer.');
+        return;
+      }
+      setFields(result.fields.map(field => ({ ...field, value: field.example ?? '' })));
+      setFieldsPrompt(prompt.trim());
+    } catch (error) {
+      setGenerationError(error.message || 'Eingabefelder konnten nicht bestimmt werden');
+      setGenerationDetails(Array.isArray(error.details) ? error.details : []);
+    } finally {
+      setLoadingFields(false);
+    }
+  }
+
+  function updateField(name, value) {
+    setFields(list => list.map(field => (field.name === name ? { ...field, value } : field)));
+  }
 
   async function handleGenerate(event) {
     event.preventDefault();
@@ -37,7 +94,9 @@ export default function App() {
     setValidation('');
 
     try {
-      const result = await generateTrace({ prompt: prompt.trim(), ...(data.trim() ? { data: data.trim() } : {}) });
+      const result = await generateTrace(fields
+        ? { prompt: prompt.trim(), fields: fields.map(({ name, label, value }) => ({ name, label, value })) }
+        : { prompt: prompt.trim(), ...(data.trim() ? { data: data.trim() } : {}) });
       if (result.status === 'clarify') {
         setQuestion(result.question || 'Bitte beschreibe deinen Wunsch genauer.');
         return;
@@ -45,9 +104,7 @@ export default function App() {
       if (result.status !== 'ok' || !result.trace || !Array.isArray(result.trace.events)) {
         throw new Error('Das Backend hat keinen gültigen Visualisierungs-Trace geliefert.');
       }
-      setTrace(result.trace);
-      setTraceOrigin('generated');
-      setPosition(0);
+      showTrace(result.trace, 'generated');
       setExampleData(result.inputSource === 'example');
       setInputNote(result.inputNote || '');
     } catch (error) {
@@ -100,9 +157,7 @@ export default function App() {
       if (parsed.events.some(item => !Number.isInteger(item.group) || item.group < 0 || typeof item.op !== 'string')) {
         throw new Error('Ungültige Event-Gruppe oder Operation');
       }
-      setTrace(parsed);
-      setTraceOrigin('upload');
-      setPosition(0);
+      showTrace(parsed, 'upload');
       setExampleData(false);
       setInputNote('');
       setQuestion('');
@@ -125,7 +180,7 @@ export default function App() {
 
       <section className="panel generate-panel" aria-labelledby="generate-title">
         <h2 id="generate-title">Visualisierung generieren</h2>
-        <p className="muted">Gib einen Wunsch und optional eigene Werte ein. Ohne Werte kann die KI Beispieldaten wählen.</p>
+        <p className="muted">Gib einen Wunsch ein. Mit „Eingabefelder bestimmen“ schlägt die KI passende Felder vor, zum Beispiel Werte und gesuchten Wert. Ohne Werte wählt die KI Beispieldaten.</p>
         <form onSubmit={handleGenerate} className="generate-form">
           <label htmlFor="algorithm-prompt">Was möchtest du visualisieren?</label>
           <textarea
@@ -138,18 +193,47 @@ export default function App() {
             disabled={generating}
             required
           />
-          <label htmlFor="algorithm-data">Daten (optional)</label>
-          <input
-            id="algorithm-data"
-            type="text"
-            value={data}
-            onChange={event => setData(event.target.value)}
-            maxLength={5000}
-            placeholder="z. B. 5, 3, 8, 1"
-            disabled={generating}
-          />
+          {fields ? (
+            <fieldset className="ai-fields" disabled={generating}>
+              <legend>Eingaben für „{fieldsPrompt}“ <span className="muted">(von der KI vorgeschlagen)</span></legend>
+              {fieldsPrompt !== prompt.trim() && (
+                <p className="notice notice-warning">Der Wunsch hat sich geändert. Bestimme die Felder neu, wenn sie nicht mehr passen.</p>
+              )}
+              {fields.map(field => (
+                <div key={field.name} className="ai-field">
+                  <label htmlFor={`field-${field.name}`}>{field.label}</label>
+                  {field.type === 'graph' ? (
+                    <textarea id={`field-${field.name}`} rows={2} value={field.value} maxLength={1000}
+                      placeholder={field.example} onChange={event => updateField(field.name, event.target.value)} />
+                  ) : (
+                    <input id={`field-${field.name}`} type="text" inputMode={field.type === 'number' ? 'decimal' : undefined}
+                      value={field.value} maxLength={1000} placeholder={field.example}
+                      onChange={event => updateField(field.name, event.target.value)} />
+                  )}
+                  {field.help && <small className="muted">{field.help}</small>}
+                </div>
+              ))}
+              <button type="button" className="link-button" onClick={() => setFields(null)}>Felder entfernen, freie Eingabe nutzen</button>
+            </fieldset>
+          ) : (
+            <>
+              <label htmlFor="algorithm-data">Daten (optional)</label>
+              <input
+                id="algorithm-data"
+                type="text"
+                value={data}
+                onChange={event => setData(event.target.value)}
+                maxLength={5000}
+                placeholder="z. B. 5, 3, 8, 1"
+                disabled={generating}
+              />
+            </>
+          )}
           <div className="form-actions">
-            <button type="submit" disabled={generating || !prompt.trim()}>
+            <button type="button" className="button-secondary" onClick={handleSuggestFields} disabled={loadingFields || generating || !prompt.trim()}>
+              {loadingFields ? 'KI bestimmt Eingabefelder …' : fields ? 'Eingabefelder neu bestimmen' : 'Eingabefelder bestimmen'}
+            </button>
+            <button type="submit" disabled={generating || loadingFields || !prompt.trim()}>
               {generating ? 'Visualisierung wird generiert …' : 'Visualisierung generieren'}
             </button>
             {generating && <span className="muted" role="status">KI und Sandbox verarbeiten deine Anfrage …</span>}
@@ -207,17 +291,28 @@ export default function App() {
         {inputNote && <p className="muted input-note">{inputNote}</p>}
         {trace.truncated && <p className="notice notice-warning">Teilergebnis: Der Trace wurde wegen eines Limits gekürzt.</p>}
 
-        {arrays.length > 0 ? arrays.map(([id, values]) => (
-          <div key={id} className="array-section">
-            <h3>Array „{id}“</h3>
-            <div className="canvas-wrap">
-              <ArrayCanvas values={values} highlights={current.highlights[id]} pointers={current.pointers[id]} />
-            </div>
+        {current.structures.some(s => s.kind === 'scalar') && (
+          <ul className="scalars" aria-label="Einzelwerte">
+            {current.structures.filter(s => s.kind === 'scalar').map(({ id }) => (
+              <li key={id}><span>{id}</span><strong>{String(current.scalars[id])}</strong></li>
+            ))}
+          </ul>
+        )}
+        {current.structures.some(s => s.kind !== 'scalar') ? (
+          <div className="structures">
+            {current.structures.filter(s => s.kind !== 'scalar').map(({ id, kind }) => (
+              <div key={id} className="array-section">
+                <h3>{kind === 'array' ? 'Array' : current.graphs[id].layout === 'tree' ? 'Baum' : 'Graph'} „{id}“</h3>
+                <div className="canvas-wrap">
+                  {kind === 'array'
+                    ? <ArrayCanvas values={current.arrays[id]} highlights={current.highlights[id]} pointers={current.pointers[id]} />
+                    : <GraphView graph={current.graphs[id]} />}
+                </div>
+              </div>
+            ))}
           </div>
-        )) : (
-          <p className="notice notice-info">
-            Dieser Trace enthält im aktuellen Schritt kein darstellbares Array. Graphen und Skalare benötigen einen eigenen Renderer.
-          </p>
+        ) : (
+          <p className="notice notice-info">Dieser Trace enthält im aktuellen Schritt noch keine Struktur.</p>
         )}
 
         <div className="controls">
@@ -226,6 +321,17 @@ export default function App() {
           <strong>Schritt {steps.length ? position + 1 : 0} / {steps.length}</strong>
           <button type="button" className="button-secondary" disabled={position >= steps.length - 1} onClick={() => setPosition(value => value + 1)}>Weiter →</button>
           <button type="button" className="button-secondary" disabled={position >= steps.length - 1} onClick={() => setPosition(steps.length - 1)}>Zum Ende</button>
+        </div>
+        <div className="controls autoplay">
+          <button type="button" onClick={togglePlay} disabled={steps.length < 2} aria-pressed={playing}>
+            {playing ? '⏸ Anhalten' : atEnd && steps.length > 1 ? '↻ Von vorn abspielen' : '▶ Automatisch abspielen'}
+          </button>
+          <label>
+            Abstand{' '}
+            <select value={playSeconds} onChange={event => setPlaySeconds(Number(event.target.value))}>
+              {AUTOPLAY_SECONDS.map(seconds => <option key={seconds} value={seconds}>{seconds} s</option>)}
+            </select>
+          </label>
         </div>
         <input
           aria-label="Schritt auswählen"

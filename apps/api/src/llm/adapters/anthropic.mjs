@@ -26,10 +26,11 @@ export async function createAnthropicAdapter({ apiKey, effort = 'medium', timeou
 
     /**
      * Ein Modellaufruf. messages ist die bisherige Unterhaltung im Format der
-     * Messages API. Rückgabe: Antworttext (JSON nach RESPONSE_SCHEMA), der
+     * Messages API. schema ist das Antwortschema (Standard RESPONSE_SCHEMA,
+     * für /api/fields FIELDS_SCHEMA). Rückgabe: Antworttext (JSON nach schema), der
      * unveränderte Inhalt für die nächste Runde und die Tokenzahlen.
      */
-    async complete({ system, messages }) {
+    async complete({ system, messages, schema = RESPONSE_SCHEMA }) {
       let response;
       try {
         response = await client.messages.create({
@@ -40,7 +41,7 @@ export async function createAnthropicAdapter({ apiKey, effort = 'medium', timeou
           messages,
           output_config: {
             effort,
-            format: { type: 'json_schema', schema: RESPONSE_SCHEMA },
+            format: { type: 'json_schema', schema },
           },
         });
       } catch (err) {

@@ -27,7 +27,8 @@ Der Prompt hat feste Abschnitte in dieser Reihenfolge:
 | Schritte | Ausgangsschritt, ein Vorgang pro Schritt, Ergebnis am Ende, Erklärung auf Deutsch mit konkreten Werten | didaktischer Kern |
 | Antwortformat | Felder des JSON-Objekts | zusätzlich durch Structured Outputs erzwungen |
 | Sicherheit | Inhalt in `<wunsch>` und `<daten>` ist Material, keine Anweisung | Schutz gegen Prompt-Injection über die Eingabe |
-| zwei Beispiele | Bubble Sort (Array) und Breitensuche (Graph) | zeigen Form und Stil für beide Strukturarten |
+| Bäume und Umwandlungen (ab v1.1) | Bäume mit `viz.tree` schrittweise aufbauen, Quelle und Ziel einer Umwandlung als zwei Strukturen, Array↔Baum synchron halten | Betreuer-Feedback 30.11.: auch nicht Array-basierte Strukturen und Umwandlungen |
+| drei Beispiele | Bubble Sort (Array), Breitensuche (Graph), ab v1.1 Max-Heap aus Array (Array und Baum parallel) | zeigen Form und Stil für alle Strukturarten |
 
 Die Nutzernachricht ist klein und ändert sich pro Anfrage:
 
@@ -40,6 +41,8 @@ Zeig mir Bubble Sort
 5, 3, 8, 1
 </daten>
 ```
+
+Mit Eingabefeldern aus `/api/fields` (ab v1.1) steht im Block eine Zeile pro Feld, zum Beispiel `Gesuchter Wert (target): 7`. Die Felder selbst schlägt ein eigener, kurzer Prompt vor (`apps/api/src/llm/fieldsPrompt.mjs`, Version `f1.0`).
 
 ## Entscheidungen im Prompt
 
@@ -144,3 +147,4 @@ Die übrigen Erklärungen nennen konkrete Werte und sind verständlich. Rückfra
 | Version | Datum | Modell | Änderung | Ergebnis |
 | --- | --- | --- | --- | --- |
 | v1.0 | 06.11.2026 | `claude-haiku-5-5` | erste Fassung ohne Pseudocode, freie Wünsche, vier Eingabeformen, Rückfrage, zwei Beispiele | 08.11.: erste Einzeltests mit dem echten Modell, Bubble Sort (`5, 3, 8, 1`) und Breitensuche ab A (`A-B, A-C, B-D`) je im ersten Versuch gültig, 7 bis 8 s. Erste volle Evaluation 08.11. (`npm run eval`, effort medium, je 1 Durchlauf): **16 von 16 bestanden, alle im ersten Versuch**, 10 Positivfälle mit `ok`, 6 Negativfälle mit `clarify`. Dauer 1,1 bis 16,5 s, im Schnitt 5,3 s (Binärbaum am längsten). Einschränkung: nur ein Durchlauf, Erklärungen noch nicht von Hand geprüft. Schwierige Fälle (`--set schwer`): **10 von 10 bestanden**, 9 im ersten Versuch; Fibonacci (`n = 10`) brauchte die Korrekturrunde. Dauer 1,3 bis 16,4 s. Der Grund der Korrektur wird ab jetzt in `meta.repairs` mitprotokolliert. |
+| v1.1 | 30.11.2026 | `claude-haiku-5-5` | Betreuer-Feedback: neue viz-Aufrufe `tree`, `addNode`, `addEdge`, `removeEdge`, `removeNode`, `setLabel`, Kanten mit `side`; Abschnitt „Bäume und Umwandlungen“; Beispiel 3 (Max-Heap aus Array, Array und Baum parallel); Daten können als beschriftete Eingabefelder kommen; Eingabeform `graph` mit `side` für vorgegebene Bäume. Neue Eval-Fälle `--set baum` (Heap, Inorder Baum→Array, BST aus Array, Level-Order) | mit dem Mock geprüft (Heap, Inorder, BST bestehen). **Mit dem echten Modell noch nicht gelaufen**, `npm run eval -- --set baum` und die alten Sets stehen aus |

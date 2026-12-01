@@ -44,12 +44,22 @@ export const validateTraceOnServer = trace =>
     body: JSON.stringify(trace),
   });
 
-export const generateTrace = ({ prompt, data }) =>
+// fields: ausgefüllte Eingabefelder aus suggestFields als [{ name, label, value }].
+export const generateTrace = ({ prompt, data, fields }) =>
   request('/api/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       prompt,
       ...(data ? { data } : {}),
+      ...(fields?.length ? { fields } : {}),
     }),
+  });
+
+// Schritt 1: Welche Eingabefelder braucht der Algorithmus? Die KI schlägt sie vor.
+export const suggestFields = ({ prompt }) =>
+  request('/api/fields', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
   });

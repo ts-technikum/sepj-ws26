@@ -21,6 +21,12 @@ export const EDGE_STATES = Object.freeze([
   'rejected',   // betrachtet und verworfen, z.B. führt zu bereits Besuchtem
 ]);
 
+/** Seite einer Baumkante: linkes oder rechtes Kind (nur Binärbäume). */
+export const EDGE_SIDES = Object.freeze(['left', 'right']);
+
+/** Wie ein Graph gezeichnet wird: freier Graph oder Baum von der Wurzel abwärts. */
+export const GRAPH_LAYOUTS = Object.freeze(['graph', 'tree']);
+
 /** Stile, die eine Hervorhebung verwenden kann. */
 export const HIGHLIGHT_STYLES = Object.freeze([
   'compare',    // Elemente werden verglichen

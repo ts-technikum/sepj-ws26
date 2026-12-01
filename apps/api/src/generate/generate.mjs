@@ -41,7 +41,7 @@ export class GenerateError extends Error {
 export function validateRequest(body) {
   const errors = [];
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return ['Anfrage muss ein JSON-Objekt sein'];
-  const allowed = ['prompt', 'data'];
+  const allowed = ['prompt', 'data', 'fields'];
   const extra = Object.keys(body).filter((k) => !allowed.includes(k));
   if (extra.length) errors.push(`Unbekannte Felder: ${extra.join(', ')}. Erlaubt: ${allowed.join(', ')}`);
   if (typeof body.prompt !== 'string' || body.prompt.trim() === '') errors.push('prompt: muss ein nicht leerer String sein');
@@ -50,6 +50,28 @@ export function validateRequest(body) {
     if (typeof body.data !== 'string') errors.push('data: muss ein String sein, zum Beispiel "5, 3, 8, 1"');
     else if (body.data.length > LIMITS.maxDataChars) errors.push(`data: höchstens ${LIMITS.maxDataChars} Zeichen`);
   }
+  if (body.fields !== undefined && body.fields !== null) errors.push(...validateFieldValues(body.fields));
+  return errors;
+}
+
+/**
+ * Ausgefüllte Eingabefelder aus /api/fields: Liste von { name, label, value }.
+ * Alle Werte sind Strings, so wie sie im Formular stehen.
+ */
+export function validateFieldValues(fields) {
+  if (!Array.isArray(fields)) return ['fields: muss eine Liste von { name, label, value } sein'];
+  if (fields.length > LIMITS.maxFields) return [`fields: höchstens ${LIMITS.maxFields} Felder, sind ${fields.length}`];
+  const errors = [];
+  fields.forEach((f, i) => {
+    const p = `fields[${i}]`;
+    if (f === null || typeof f !== 'object' || Array.isArray(f)) { errors.push(`${p}: muss ein Objekt sein`); return; }
+    const extra = Object.keys(f).filter((k) => !['name', 'label', 'value'].includes(k));
+    if (extra.length) errors.push(`${p}: unbekannte Felder ${extra.join(', ')}. Erlaubt: name, label, value`);
+    if (typeof f.name !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(f.name)) errors.push(`${p}.name: Bezeichner in Kleinbuchstaben wie values`);
+    if (typeof f.label !== 'string' || f.label.trim() === '' || f.label.length > LIMITS.maxFieldLabelChars) errors.push(`${p}.label: 1 bis ${LIMITS.maxFieldLabelChars} Zeichen`);
+    if (typeof f.value !== 'string') errors.push(`${p}.value: muss ein String sein`);
+    else if (f.value.length > LIMITS.maxFieldValueChars) errors.push(`${p}.value: höchstens ${LIMITS.maxFieldValueChars} Zeichen`);
+  });
   return errors;
 }
 
@@ -89,7 +111,7 @@ export async function generate(body, { llm, execute = runInSandbox, maxAttempts 
   const requestErrors = validateRequest(body);
   if (requestErrors.length) throw new GenerateError('INVALID_REQUEST', 400, requestErrors);
 
-  const request = { prompt: body.prompt, data: body.data ?? '' };
+  const request = { prompt: body.prompt, data: body.data ?? '', fields: body.fields ?? [] };
   const started = now();
   const usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
   // Gründe für jede Korrekturrunde, z. B. ["Ausführung: Zeile 3: ..."]. Für die Prompt-Evaluation.

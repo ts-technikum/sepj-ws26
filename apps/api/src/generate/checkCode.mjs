@@ -9,8 +9,9 @@
 import { LIMITS } from './limits.mjs';
 
 export const VIZ_METHODS = Object.freeze([
-  'array', 'graph', 'scalar',
+  'array', 'graph', 'tree', 'scalar',
   'set', 'swap', 'setScalar', 'nodeState', 'edgeState',
+  'addNode', 'addEdge', 'removeNode', 'removeEdge', 'setLabel',
   'highlight', 'pointer',
   'step',
 ]);
@@ -22,7 +23,7 @@ export const FORBIDDEN = Object.freeze([
   'Promise', 'async', 'await', 'constructor', '__proto__', 'Reflect', 'Proxy', 'console',
 ]);
 
-const DECLARATIONS = ['array', 'graph', 'scalar'];
+const DECLARATIONS = ['array', 'graph', 'tree', 'scalar'];
 
 export function checkCode(code) {
   if (typeof code !== 'string' || code.trim() === '') return ['code: darf nicht leer sein'];
