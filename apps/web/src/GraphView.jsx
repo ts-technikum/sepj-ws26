@@ -1,5 +1,6 @@
 import React, { useId, useMemo } from 'react';
 import { layoutGraph, NODE_RADIUS } from './graphLayout.js';
+import { useAnimatedLayout } from './useAnimatedLayout.js';
 
 // Farben passend zu ArrayCanvas; Zustände aus @sepj/trace-schema (vocabulary.mjs).
 const NODE_FILL = { default: '#e2e8f0', active: '#93c5fd', frontier: '#fef08a', visited: '#86efac' };
@@ -16,7 +17,8 @@ function edgeLine(a, b) {
 
 export default function GraphView({ graph }) {
   const markerBase = `arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const { positions, width, height } = useMemo(() => layoutGraph(graph), [graph]);
+  const target = useMemo(() => layoutGraph(graph), [graph]);
+  const { positions, width, height } = useAnimatedLayout(target);
   const kind = graph.layout === 'tree' ? 'Baum' : 'Graph';
 
   if (graph.nodes.length === 0) return <p className="muted graph-empty">Der {kind} ist noch leer.</p>;
@@ -46,7 +48,7 @@ export default function GraphView({ graph }) {
           const line = edgeLine(a, b);
           const state = EDGE_STROKE[edge.state] ? edge.state : 'default';
           return (
-            <g key={edge.id}>
+            <g key={edge.id} className="graph-edge">
               <line
                 {...line}
                 stroke={EDGE_STROKE[state]}
@@ -64,7 +66,7 @@ export default function GraphView({ graph }) {
           const p = positions.get(String(node.id));
           if (!p) return null;
           return (
-            <g key={node.id}>
+            <g key={node.id} className="graph-node">
               <circle cx={p.x} cy={p.y} r={NODE_RADIUS} fill={NODE_FILL[node.state] ?? NODE_FILL.default} stroke="#475569" strokeWidth="1.5" />
               <text className="graph-label" x={p.x} y={p.y + 5} textAnchor="middle">{node.label ?? node.id}</text>
             </g>
