@@ -56,10 +56,20 @@ export const generateTrace = ({ prompt, data, fields }) =>
     }),
   });
 
-// Schritt 1: Welche Eingabefelder braucht der Algorithmus? Die KI schlägt sie vor.
+// Welche Eingabefelder braucht der Algorithmus? Die KI schlägt sie vor.
+// Wird vom Frontend seit dem Feedback vom 01.12. nicht mehr genutzt (ein Button statt zwei).
 export const suggestFields = ({ prompt }) =>
   request('/api/fields', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),
+  });
+
+// Bereits generierten Code mit neuen Werten ausführen. Kein KI-Aufruf,
+// deshalb bleibt die Darstellung gleich und es entstehen keine Kosten.
+export const runTrace = ({ algorithm, code, input }) =>
+  request('/api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ algorithm, code, input }),
   });

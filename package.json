@@ -2,7 +2,7 @@
   "name": "sepj-ws26",
   "version": "0.1.0",
   "private": true,
-  "description": "Schrittweise Visualisierung von Algorithmen aus Pseudocode",
+  "description": "Schrittweise, KI-gestützte Visualisierung von Algorithmen",
   "type": "module",
   "workspaces": [
     "packages/*",

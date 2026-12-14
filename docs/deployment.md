@@ -26,6 +26,8 @@ Der API-Schlüssel liegt nur als Umgebungsvariable beim Hoster. Er erreicht nie 
 | Anfragen pro IP-Adresse und Minute | 10 | `GENERATE_LIMIT_PER_MINUTE` |
 | Anfragen pro Tag (UTC) insgesamt | 300 | `GENERATE_LIMIT_PER_DAY` |
 
+`/api/run` (Neu-Ausführen ohne KI) ruft kein Modell auf und hat ein eigenes Limit: 60 Anfragen pro IP-Adresse und Minute (`RUN_LIMIT_PER_MINUTE`), kein Tageslimit. Es schützt nur die Rechenzeit der Sandbox.
+
 Bei Überschreitung antwortet das Backend mit `429 RATE_LIMITED` und `Retry-After`. Der Zähler liegt im Speicher und beginnt bei einem Neustart von vorn. `0` schaltet eine Grenze ab. Zusätzlich sollte in der Anthropic-Konsole ein monatliches Ausgabenlimit gesetzt sein; das ist die eigentliche Obergrenze.
 
 ## Umgebungsvariablen
@@ -39,6 +41,7 @@ Bei Überschreitung antwortet das Backend mit `429 RATE_LIMITED` und `Retry-Afte
 | `HOST` | Adresse, auf der gelauscht wird | im Image `0.0.0.0` |
 | `TRUST_PROXY` | `1`, wenn ein Proxy des Hosters davor sitzt und `X-Forwarded-For` setzt. Sonst zählt das Limit alle Nutzer als eine IP | `1` bei fast allen Hostern |
 | `GENERATE_LIMIT_PER_MINUTE`, `GENERATE_LIMIT_PER_DAY` | siehe oben | Standard reicht |
+| `RUN_LIMIT_PER_MINUTE` | Limit für `/api/run`, siehe oben | Standard reicht |
 | `STATIC_DIR` | anderer Ordner für das Frontend | im Image nicht nötig |
 
 ## Lokal mit Docker
