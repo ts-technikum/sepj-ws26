@@ -4,6 +4,7 @@ import { validateTrace } from '@sepj/trace-schema';
 import { createMockAdapter } from './llm/adapters/mock.mjs';
 import { generate, GenerateError, FAILURE_MESSAGE } from './generate/generate.mjs';
 import { suggestFields } from './generate/fields.mjs';
+import { run } from './generate/run.mjs';
 
 const schema = JSON.parse(readFileSync(new URL('../../../packages/trace-schema/trace.schema.json', import.meta.url), 'utf8'));
 const MAX_BYTES = 1_048_576;
@@ -42,9 +43,10 @@ function clientIp(req, trustProxy) {
 // llm: Adapter aus ./llm (siehe createLlmFromEnv). Ohne Angabe läuft der Mock.
 // execute: Ersatz für die Sandbox in Tests.
 // serveStatic: aus ./static.mjs, liefert das gebaute Frontend aus (nur im Betrieb).
-// rateLimit: aus ./rateLimit.mjs, begrenzt /api/generate (nur im Betrieb).
+// rateLimit: aus ./rateLimit.mjs, begrenzt /api/generate und /api/fields (nur im Betrieb).
+// runRateLimit: eigenes, großzügigeres Limit für /api/run (kein Modellaufruf, nur Sandbox).
 // trustProxy: true, wenn ein Reverse-Proxy davor sitzt und X-Forwarded-For setzt.
-export function createApp({ llm = createMockAdapter(), execute, serveStatic, rateLimit, trustProxy = false } = {}) {
+export function createApp({ llm = createMockAdapter(), execute, serveStatic, rateLimit, runRateLimit, trustProxy = false } = {}) {
   return createServer(async (req, res) => {
     const path = new URL(req.url || '/', 'http://localhost').pathname;
     try {
@@ -63,10 +65,12 @@ export function createApp({ llm = createMockAdapter(), execute, serveStatic, rat
           ...(errors.length === 0 ? { summary: { eventCount: trace.events.length, stepCount: new Set(trace.events.map(e => e.group)).size, traceVersion: trace.version } } : {})
         });
       }
-      if (req.method === 'POST' && (path === '/api/generate' || path === '/api/fields')) {
-        // Beide Endpunkte rufen das Modell auf und zählen deshalb gemeinsam zum Anfragelimit.
-        if (rateLimit) {
-          const limit = rateLimit(clientIp(req, trustProxy));
+      if (req.method === 'POST' && (path === '/api/generate' || path === '/api/fields' || path === '/api/run')) {
+        // generate und fields rufen das Modell auf und zählen gemeinsam zum Anfragelimit.
+        // run führt nur bereits generierten Code aus und hat ein eigenes Limit.
+        const limiter = path === '/api/run' ? runRateLimit : rateLimit;
+        if (limiter) {
+          const limit = limiter(clientIp(req, trustProxy));
           if (!limit.ok) {
             res.setHeader('Retry-After', String(limit.retryAfterS));
             return reply(res, 429, {
@@ -79,13 +83,14 @@ export function createApp({ llm = createMockAdapter(), execute, serveStatic, rat
         const body = await readJSON(req);
         try {
           if (path === '/api/fields') return reply(res, 200, await suggestFields(body, { llm }));
+          if (path === '/api/run') return reply(res, 200, await run(body, execute ? { execute } : {}));
           return reply(res, 200, await generate(body, { llm, ...(execute ? { execute } : {}) }));
         } catch (error) {
           if (!(error instanceof GenerateError)) throw error;
           return reply(res, error.status, { error: error.code, message: FAILURE_MESSAGE, details: error.details, ...(error.meta ? { meta: error.meta } : {}) });
         }
       }
-      if (['/api/health', '/api/traces/validate', '/api/generate', '/api/fields'].includes(path)) {
+      if (['/api/health', '/api/traces/validate', '/api/generate', '/api/fields', '/api/run'].includes(path)) {
         res.setHeader('Allow', path === '/api/health' ? 'GET' : 'POST');
         return reply(res, 405, { error: 'METHOD_NOT_ALLOWED' });
       }
