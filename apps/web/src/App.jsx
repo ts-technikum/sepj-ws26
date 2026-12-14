@@ -3,7 +3,9 @@ import ArrayCanvas from './ArrayCanvas.jsx';
 import GraphView from './GraphView.jsx';
 import { demoTrace } from './demoTrace.js';
 import { getSteps, stateAt } from './tracePlayback.js';
-import { generateTrace, getApiHealth, suggestFields, validateTraceOnServer } from './apiClient.js';
+import { generateTrace, getApiHealth, runTrace, validateTraceOnServer } from './apiClient.js';
+import InstanceEditor from './InstanceEditor.jsx';
+import { formToInput, inputToForm } from './instanceInput.js';
 
 const AUTOPLAY_SECONDS = [2, 5, 10];
 
@@ -25,10 +27,14 @@ export default function App() {
   const [generating, setGenerating] = useState(false);
   const [validating, setValidating] = useState(false);
   const [checking, setChecking] = useState(false);
-  // Von der KI vorgeschlagene Eingabefelder: [{ name, label, type, help, value }] oder null.
-  const [fields, setFields] = useState(null);
-  const [fieldsPrompt, setFieldsPrompt] = useState('');
-  const [loadingFields, setLoadingFields] = useState(false);
+  // Letztes Ergebnis der KI: { prompt, algorithm, code, input }. Mit dem Code
+  // lässt sich die Visualisierung über /api/run mit neuen Werten ausführen.
+  const [program, setProgram] = useState(null);
+  // Formularwerte des Eingabe-Editors, siehe instanceInput.js.
+  const [instanceForm, setInstanceForm] = useState(null);
+  const [instanceErrors, setInstanceErrors] = useState([]);
+  const [instanceNote, setInstanceNote] = useState('');
+  const [running, setRunning] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [playSeconds, setPlaySeconds] = useState(5);
 
@@ -59,32 +65,6 @@ export default function App() {
     setPlaying(steps.length > 1);
   }
 
-  async function handleSuggestFields() {
-    if (loadingFields || generating || !prompt.trim()) return;
-    setLoadingFields(true);
-    setGenerationError('');
-    setGenerationDetails([]);
-    setQuestion('');
-    try {
-      const result = await suggestFields({ prompt: prompt.trim() });
-      if (result.status === 'clarify') {
-        setQuestion(result.question || 'Bitte beschreibe deinen Wunsch genauer.');
-        return;
-      }
-      setFields(result.fields.map(field => ({ ...field, value: field.example ?? '' })));
-      setFieldsPrompt(prompt.trim());
-    } catch (error) {
-      setGenerationError(error.message || 'Eingabefelder konnten nicht bestimmt werden');
-      setGenerationDetails(Array.isArray(error.details) ? error.details : []);
-    } finally {
-      setLoadingFields(false);
-    }
-  }
-
-  function updateField(name, value) {
-    setFields(list => list.map(field => (field.name === name ? { ...field, value } : field)));
-  }
-
   async function handleGenerate(event) {
     event.preventDefault();
     if (generating || !prompt.trim()) return;
@@ -96,9 +76,7 @@ export default function App() {
     setValidation('');
 
     try {
-      const result = await generateTrace(fields
-        ? { prompt: prompt.trim(), fields: fields.map(({ name, label, value }) => ({ name, label, value })) }
-        : { prompt: prompt.trim(), ...(data.trim() ? { data: data.trim() } : {}) });
+      const result = await generateTrace({ prompt: prompt.trim(), ...(data.trim() ? { data: data.trim() } : {}) });
       if (result.status === 'clarify') {
         setQuestion(result.question || 'Bitte beschreibe deinen Wunsch genauer.');
         return;
@@ -109,12 +87,45 @@ export default function App() {
       showTrace(result.trace, 'generated');
       setExampleData(result.inputSource === 'example');
       setInputNote(result.inputNote || '');
+      setProgram({ prompt: prompt.trim(), algorithm: result.algorithm, code: result.code, input: result.input });
+      setInstanceForm(inputToForm(result.input));
+      setInstanceErrors([]);
+      setInstanceNote('');
     } catch (error) {
       setGenerationError(error.message || 'Visualisierung gescheitert');
       setGenerationDetails(Array.isArray(error.details) ? error.details : []);
     } finally {
       setGenerating(false);
     }
+  }
+
+  // Gleicher Code, neue Werte: kein KI-Aufruf, nur Sandbox.
+  async function handleRun(event) {
+    event.preventDefault();
+    if (!program || running) return;
+    const { input, errors, notes } = formToInput(instanceForm, program.input);
+    setInstanceErrors(errors);
+    setInstanceNote('');
+    if (errors.length) return;
+    setRunning(true);
+    try {
+      const result = await runTrace({ algorithm: program.algorithm, code: program.code, input });
+      showTrace(result.trace, 'generated');
+      setProgram(value => ({ ...value, input: result.input }));
+      setInstanceForm(form => ({ ...inputToForm(result.input), ...(form.kind === 'search' ? { sortValues: form.sortValues } : {}) }));
+      setExampleData(false);
+      setInputNote('');
+      setInstanceNote([...notes, 'Mit deinen Werten neu ausgeführt, ohne neuen KI-Aufruf.'].join(' '));
+    } catch (error) {
+      setInstanceErrors([error.message || 'Visualisierung gescheitert', ...(Array.isArray(error.details) ? error.details : [])]);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  function resetInstance() {
+    setInstanceForm(inputToForm(program.input));
+    setInstanceErrors([]);
   }
 
   async function checkBackend() {
@@ -160,6 +171,8 @@ export default function App() {
         throw new Error('Ungültige Event-Gruppe oder Operation');
       }
       showTrace(parsed, 'upload');
+      setProgram(null);
+      setInstanceForm(null);
       setExampleData(false);
       setInputNote('');
       setQuestion('');
@@ -182,7 +195,7 @@ export default function App() {
 
       <section className="panel generate-panel" aria-labelledby="generate-title">
         <h2 id="generate-title">Visualisierung generieren</h2>
-        <p className="muted">Gib einen Wunsch ein. Mit „Eingabefelder bestimmen“ schlägt die KI passende Felder vor, zum Beispiel Werte und gesuchten Wert. Ohne Werte wählt die KI Beispieldaten.</p>
+        <p className="muted">Gib einen Wunsch ein und klicke auf „Visualisierung generieren“. Die KI erzeugt die Visualisierung und passende Eingabefelder. Die Werte änderst du danach unten, ohne dass die KI neu startet. Ohne Daten wählt die KI ein Beispiel.</p>
         <form onSubmit={handleGenerate} className="generate-form">
           <label htmlFor="algorithm-prompt">Was möchtest du visualisieren?</label>
           <textarea
@@ -195,47 +208,18 @@ export default function App() {
             disabled={generating}
             required
           />
-          {fields ? (
-            <fieldset className="ai-fields" disabled={generating}>
-              <legend>Eingaben für „{fieldsPrompt}“ <span className="muted">(von der KI vorgeschlagen)</span></legend>
-              {fieldsPrompt !== prompt.trim() && (
-                <p className="notice notice-warning">Der Wunsch hat sich geändert. Bestimme die Felder neu, wenn sie nicht mehr passen.</p>
-              )}
-              {fields.map(field => (
-                <div key={field.name} className="ai-field">
-                  <label htmlFor={`field-${field.name}`}>{field.label}</label>
-                  {field.type === 'graph' ? (
-                    <textarea id={`field-${field.name}`} rows={2} value={field.value} maxLength={1000}
-                              placeholder={field.example} onChange={event => updateField(field.name, event.target.value)} />
-                  ) : (
-                    <input id={`field-${field.name}`} type="text" inputMode={field.type === 'number' ? 'decimal' : undefined}
-                           value={field.value} maxLength={1000} placeholder={field.example}
-                           onChange={event => updateField(field.name, event.target.value)} />
-                  )}
-                  {field.help && <small className="muted">{field.help}</small>}
-                </div>
-              ))}
-              <button type="button" className="link-button" onClick={() => setFields(null)}>Felder entfernen, freie Eingabe nutzen</button>
-            </fieldset>
-          ) : (
-            <>
-              <label htmlFor="algorithm-data">Daten (optional)</label>
-              <input
-                id="algorithm-data"
-                type="text"
-                value={data}
-                onChange={event => setData(event.target.value)}
-                maxLength={5000}
-                placeholder="z. B. 5, 3, 8, 1"
-                disabled={generating}
-              />
-            </>
-          )}
+          <label htmlFor="algorithm-data">Daten (optional)</label>
+          <input
+            id="algorithm-data"
+            type="text"
+            value={data}
+            onChange={event => setData(event.target.value)}
+            maxLength={5000}
+            placeholder="z. B. 5, 3, 8, 1"
+            disabled={generating}
+          />
           <div className="form-actions">
-            <button type="button" className="button-secondary" onClick={handleSuggestFields} disabled={loadingFields || generating || !prompt.trim()}>
-              {loadingFields ? 'KI bestimmt Eingabefelder …' : fields ? 'Eingabefelder neu bestimmen' : 'Eingabefelder bestimmen'}
-            </button>
-            <button type="submit" disabled={generating || loadingFields || !prompt.trim()}>
+            <button type="submit" disabled={generating || running || !prompt.trim()}>
               {generating ? 'Visualisierung wird generiert …' : 'Visualisierung generieren'}
             </button>
             {generating && <span className="muted" role="status">KI und Sandbox verarbeiten deine Anfrage …</span>}
@@ -288,6 +272,20 @@ export default function App() {
             <input type="file" accept=".json,application/json" onChange={loadTrace} />
           </label>
         </div>
+
+        {program && instanceForm && (
+          <InstanceEditor
+            form={instanceForm}
+            onChange={setInstanceForm}
+            onSubmit={handleRun}
+            onReset={resetInstance}
+            running={running}
+            disabled={generating}
+            errors={instanceErrors}
+            note={instanceNote}
+            promptChanged={program.prompt !== prompt.trim()}
+          />
+        )}
 
         {exampleData && <p className="notice notice-info">Die KI hat Beispieldaten verwendet, weil keine konkreten Daten angegeben wurden.</p>}
         {inputNote && <p className="muted input-note">{inputNote}</p>}

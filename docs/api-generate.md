@@ -179,7 +179,9 @@ Verbindung prüfen ohne Server: `npm run check:llm` schickt eine Anfrage (Standa
 Seit 30.11.2026 (Betreuer-Feedback: „Eingabefelder von der KI generieren lassen, die sie für den jeweiligen Algorithmus braucht“).
 Implementierung: `apps/api/src/generate/fields.mjs`, Prompt und Schema: `apps/api/src/llm/fieldsPrompt.mjs`, Tests: `apps/api/test/trees.test.mjs`.
 
-Ablauf im Frontend: Wunsch eingeben → „Eingabefelder bestimmen“ → die KI schlägt Felder mit Beispielwerten vor → Lehrperson passt die Werte an → `POST /api/generate` mit `fields`. Direkt generieren ohne Felder bleibt möglich.
+Seit dem Betreuer-Feedback vom 01.12.2026 nutzt das Frontend diesen Endpunkt nicht mehr: Es gibt nur noch einen Button, und die Eingabefelder entstehen aus dem `input` der Antwort von `/api/generate` (siehe `POST /api/run`). Der Endpunkt bleibt bestehen, ebenso `fields` bei `/api/generate`.
+
+Früherer Ablauf im Frontend: Wunsch eingeben → „Eingabefelder bestimmen“ → die KI schlägt Felder mit Beispielwerten vor → Lehrperson passt die Werte an → `POST /api/generate` mit `fields`.
 
 Anfrage: `{ "prompt": "Binäre Suche" }` (nur `prompt`, gleiche Regeln wie oben).
 
@@ -201,6 +203,35 @@ Antwort `200`:
 
 Kosten: ein zusätzlicher, kleiner Modellaufruf pro Visualisierung. `/api/fields` zählt beim Anfragelimit zusammen mit `/api/generate`.
 
+## Neu ausführen ohne KI: `POST /api/run`
+
+Seit 14.12.2026 (Betreuer-Feedback vom 01.12.: ein Button für Felder und Visualisierung; die Instanz soll sich ändern lassen, „ohne noch einmal den gesamten [KI-Prozess] anzustoßen“, weil die KI sonst jedes Mal anders zeichnen kann).
+Implementierung: `apps/api/src/generate/run.mjs`, Tests: `apps/api/test/run.test.mjs`.
+
+Der Endpunkt führt Code aus einer früheren Antwort von `/api/generate` mit einem neuen `input` aus. Es gibt keinen Modellaufruf, deshalb bleiben Algorithmus und Darstellung gleich, und es entstehen keine API-Kosten.
+
+Ablauf im Frontend:
+
+1. Wunsch eingeben, optional Daten, „Visualisierung generieren“ → `POST /api/generate`.
+2. Das Frontend merkt sich `algorithm`, `code` und `input` und zeigt unter dem Titel den Bereich „Eingabe ändern“. Die Felder ergeben sich aus `input.kind` (`apps/web/src/instanceInput.js`):
+   - `array`: Werte
+   - `search`: Werte, gesuchter Wert, Häkchen „aufsteigend sortieren“ (vorbelegt, wenn die KI sortierte Werte gewählt hat)
+   - `graph`: Knoten (`id` oder `id=Beschriftung`), Kanten (`von-nach`, optional `:Gewicht`, bei Bäumen `links`/`rechts`), Startknoten, gerichtet
+   - `scalar`: ein Feld je Parameter
+3. „Mit diesen Werten ausführen“ → `POST /api/run` mit demselben Code.
+
+Anfrage:
+
+```json
+{ "algorithm": "Bubble Sort", "code": "<code aus /api/generate>", "input": { "kind": "array", "values": [9, 4, 7, 1] } }
+```
+
+`input` wird wie bei `/api/generate` geprüft und normalisiert. `scalar.params` darf als Liste `[{ name, value }]` oder normalisiert als Objekt `{ n: 5 }` kommen. Der Code wird erneut mit `checkCode` geprüft, denn er kommt vom Browser und ist damit nicht vertrauenswürdig. Ausgeführt wird er nur in der Sandbox.
+
+Antwort `200`: `{ status: "ok", algorithm, input, code, trace, execution }`, `trace` wie bei `/api/generate`.
+
+Fehler: `400 INVALID_REQUEST` (Form der Anfrage), `422 INVALID_INPUT` (ungültiger `input` oder Code, `details` nennt die Felder), `422 SANDBOX_RUNTIME_ERROR` / `SANDBOX_TIMEOUT` / `SANDBOX_MEMORY` (der KI-Code scheitert an den neuen Werten). `message` ist immer „Visualisierung gescheitert“. `429` bei eigenem Anfragelimit (Standard 60 pro Minute und IP, `RUN_LIMIT_PER_MINUTE`), unabhängig vom KI-Limit.
+
 ## Beispiel mit curl
 
 ```bash
@@ -218,3 +249,4 @@ curl -s -X POST http://127.0.0.1:3001/api/generate \
 - `trace` direkt an die vorhandene Wiedergabe geben. Bei `trace.truncated` einen Hinweis „Teilergebnis“ zeigen.
 - Graph-Events kommen jetzt wirklich vor (z. B. Binärbaum), dafür braucht der Renderer die Graph-Darstellung.
 - Seit 30.11.2026 erledigt: `GraphView.jsx` zeichnet Graphen und Bäume (SVG, Layout in `graphLayout.js`), `tracePlayback.js` spielt alle Events nach, Einzelwerte stehen als Chips über den Strukturen, Eingabefelder aus `/api/fields` und automatisches Abspielen (Standard 5 s) in `App.jsx`.
+- Seit 14.12.2026: nur noch ein Button. Eingabe-Editor `InstanceEditor.jsx` unter dem Titel, Neu-Ausführen über `runTrace` (`/api/run`).
